@@ -179,6 +179,32 @@ class RoutingViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    fun updateRoadAlerts(alerts: List<ua.kpi.mapapp.data.models.Alert>) {
+        navigationEngine.updateRoadAlerts(alerts)
+    }
+
+    fun openSavedRoute(route: Route) {
+        routeCalculationJob?.cancel()
+        stopNavigation()
+        _uiState.value = RoutingUiState(
+            startPoint = route.startCoordinates,
+            endPoint = route.endCoordinates,
+            startName = route.startName,
+            endName = route.endName,
+            routes = listOf(route),
+            selectedRoute = route,
+            transportMode = route.transportMode,
+            isLoading = false,
+            errorMessage = null
+        )
+    }
+
+    fun deleteRoute(routeId: String) {
+        viewModelScope.launch {
+            routingRepository.deleteRoute(routeId, currentUserId.value)
+        }
+    }
+
     private fun performReroute(currentCoords: Coordinates, previousRoute: Route) {
         rerouteJob?.cancel()
         rerouteJob = viewModelScope.launch {

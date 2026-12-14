@@ -11,11 +11,19 @@ import ua.kpi.mapapp.data.local.entity.RouteEntity
 import ua.kpi.mapapp.data.models.Coordinates
 import ua.kpi.mapapp.data.models.Route
 import ua.kpi.mapapp.data.models.TransportMode
+import ua.kpi.mapapp.data.remote.ApiClient
 import ua.kpi.mapapp.data.remote.RoutingProvider
+import ua.kpi.mapapp.data.remote.backend.BackendApi
+import ua.kpi.mapapp.data.remote.backend.BackendCoordinatesDto
+import ua.kpi.mapapp.data.remote.backend.BackendManeuverDto
+import ua.kpi.mapapp.data.remote.backend.SaveRouteRequestDto
+import ua.kpi.mapapp.data.remote.backend.TokenManager
+import ua.kpi.mapapp.data.remote.backend.UpdateFavoriteRequestDto
 
 class RoutingRepository(
     private val providers: List<RoutingProvider>,
-    private val routeDao: RouteDao
+    private val routeDao: RouteDao,
+    private val backendApi: BackendApi = ApiClient.backendApi
 ) {
 
     fun observeRecentRoutes(userId: Long?): Flow<List<Route>> =
@@ -61,7 +69,11 @@ class RoutingRepository(
             }
 
             if (saveToHistory) {
-                routeDao.insertRoute(RouteEntity.fromDomain(routes.first()))
+                val primary = routes.first()
+                routeDao.insertRoute(RouteEntity.fromDomain(primary))
+                if (userId != null && TokenManager.hasToken()) {
+                    runCatching { backendApi.saveRoute(primary.toSaveRequest()) }
+                }
             }
 
             Result.success(routes)
@@ -77,9 +89,43 @@ class RoutingRepository(
             val ownedRoute = route.copy(userId = userId, isFavorite = isFavorite)
             routeDao.insertRoute(RouteEntity.fromDomain(ownedRoute))
             routeDao.updateFavoriteStatus(route.id, userId, isFavorite)
+
+            if (TokenManager.hasToken()) {
+                runCatching {
+                    backendApi.saveRoute(ownedRoute.toSaveRequest())
+                    backendApi.updateFavoriteRoute(route.id, UpdateFavoriteRequestDto(isFavorite))
+                }
+            }
         }
 
     suspend fun deleteRoute(routeId: String, userId: Long?) = withContext(Dispatchers.IO) {
         routeDao.deleteRouteById(routeId, userId)
+        if (userId != null && TokenManager.hasToken()) {
+            runCatching { backendApi.deleteRoute(routeId) }
+        }
     }
+
+    private fun Route.toSaveRequest() = SaveRouteRequestDto(
+        id = id,
+        startName = startName,
+        endName = endName,
+        startCoordinates = BackendCoordinatesDto(startCoordinates.latitude, startCoordinates.longitude),
+        endCoordinates = BackendCoordinatesDto(endCoordinates.latitude, endCoordinates.longitude),
+        transportMode = transportMode.name,
+        distanceMetres = distanceMetres,
+        durationSeconds = durationSeconds,
+        polyline = polyline.map { BackendCoordinatesDto(it.latitude, it.longitude) },
+        maneuvers = maneuvers.map {
+            BackendManeuverDto(
+                type = it.type,
+                instruction = it.instruction,
+                distanceMetres = it.distanceMetres,
+                durationSeconds = it.durationSeconds,
+                beginShapeIndex = it.beginShapeIndex,
+                endShapeIndex = it.endShapeIndex
+            )
+        },
+        isFavorite = isFavorite,
+        timestamp = timestamp
+    )
 }

@@ -7,9 +7,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import ua.kpi.mapapp.data.models.Alert
 import ua.kpi.mapapp.data.models.Coordinates
 import ua.kpi.mapapp.data.models.LocationData
 import ua.kpi.mapapp.data.models.Route
+import ua.kpi.mapapp.ui.alerts.displayName
 import ua.kpi.mapapp.ui.routing.NavigationState
 import ua.kpi.mapapp.utils.GeometryUtils
 
@@ -26,6 +28,8 @@ class NavigationEngine(
         private const val ARRIVAL_THRESHOLD_METERS = 25.0
         private const val ARRIVAL_MAX_REMAINING_METERS = 60
         private const val MANEUVER_ALERT_DISTANCE_METERS = 150
+        private const val ROAD_ALERT_TRIGGER_METERS = 300.0
+        private const val ROAD_ALERT_ROUTE_CORRIDOR_METERS = 80.0
         private const val LOCAL_SEARCH_BACK = 3
         private const val LOCAL_SEARCH_FORWARD = 25
     }
@@ -40,6 +44,14 @@ class NavigationEngine(
     private var lastRerouteRequestTimeMs = 0L
     private var lastNotifiedManeuverIndex = -1
 
+    @Volatile
+    private var activeAlerts: List<Alert> = emptyList()
+    private val notifiedAlertIds = mutableSetOf<String>()
+
+    fun updateRoadAlerts(alerts: List<Alert>) {
+        activeAlerts = alerts
+    }
+
     fun startNavigation(
         route: Route,
         scope: CoroutineScope,
@@ -50,6 +62,7 @@ class NavigationEngine(
         lastMatchedSegmentIndex = 0
         consecutiveOffRouteReadings = 0
         lastNotifiedManeuverIndex = -1
+        notifiedAlertIds.clear()
 
         val upcoming = route.maneuvers.getOrNull(1) ?: route.maneuvers.firstOrNull()
         _navigationState.value = NavigationState(
@@ -107,6 +120,7 @@ class NavigationEngine(
         lastMatchedSegmentIndex = 0
         consecutiveOffRouteReadings = 0
         lastNotifiedManeuverIndex = -1
+        notifiedAlertIds.clear()
         notificationService.clearNavigationNotifications()
         _navigationState.value = NavigationState()
     }
@@ -136,7 +150,7 @@ class NavigationEngine(
             endIndex = lastMatchedSegmentIndex + LOCAL_SEARCH_FORWARD
         )
 
-        // Якщо поблизу сегмента немає, шукаємо на всьому маршруті.
+        // Якщо найближчий сегмент за межами порога, перевіряємо весь маршрут.
         if (distanceToRoute > effectiveThreshold) {
             val (globalDist, globalIdx) = GeometryUtils.distanceToPolylineInRange(
                 point = currentCoords,
@@ -202,6 +216,8 @@ class NavigationEngine(
             onRerouteRequested(currentCoords)
         }
 
+        val aheadAlertMessage = checkRoadAlertsAhead(currentCoords, route, closestSegmentIndex)
+
         // Вимірюємо відстань до початку наступного маневру вздовж полілінії.
         val activeLegManeuverIdx = route.maneuvers.indexOfFirst {
             closestSegmentIndex < it.endShapeIndex
@@ -249,7 +265,37 @@ class NavigationEngine(
             remainingDurationSeconds = (route.durationSeconds * progressRatio).toInt(),
             isOffRoute = isConfirmedOffRoute,
             isRerouting = isRerouting,
-            statusMessage = null
+            statusMessage = aheadAlertMessage
         )
+    }
+
+    private fun checkRoadAlertsAhead(
+        currentCoords: Coordinates,
+        route: Route,
+        currentSegmentIndex: Int
+    ): String? {
+        for (alert in activeAlerts) {
+            val alertCoords = Coordinates(alert.latitude, alert.longitude)
+            val distToUser = GeometryUtils.haversineDistanceMeters(currentCoords, alertCoords)
+            if (distToUser > ROAD_ALERT_TRIGGER_METERS) continue
+
+            val (distToRoute, alertSegment) = GeometryUtils.distanceToPolylineInRange(
+                point = alertCoords,
+                polyline = route.polyline,
+                startIndex = currentSegmentIndex,
+                endIndex = route.polyline.lastIndex - 1
+            )
+            if (distToRoute <= ROAD_ALERT_ROUTE_CORRIDOR_METERS && alertSegment >= currentSegmentIndex) {
+                val msg = "Попереду (${distToUser.toInt()} м): ${alert.type.displayName}"
+                if (notifiedAlertIds.add(alert.id)) {
+                    notificationService.showManeuverNotification(
+                        title = msg,
+                        message = alert.description.ifBlank { "Будьте уважні на цій ділянці маршруту" }
+                    )
+                }
+                return msg
+            }
+        }
+        return null
     }
 }
