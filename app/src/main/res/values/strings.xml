@@ -1,0 +1,96 @@
+<resources>
+    <string name="app_name">MapApp</string>
+
+    <!-- Головний екран -->
+    <string name="city_default">Київ</string>
+    <string name="near_you">Поруч із вами</string>
+    <string name="choose_city">Оберіть місто</string>
+    <string name="layers">Шари карти</string>
+    <string name="layer_light">Світла</string>
+    <string name="layer_dark">Темна</string>
+    <string name="layer_outdoors">Рельєф та природа</string>
+    <string name="layer_bright">Детальна (OSM Bright)</string>
+    <string name="chip_cafes">Кав\'ярні</string>
+    <string name="chip_transport">Транспорт</string>
+    <string name="chip_parks">Парки</string>
+    <string name="search_hint">Шукати місце або адресу</string>
+    <string name="voice_search">Голосовий пошук</string>
+    <string name="compass_north">Пн</string>
+    <string name="compass">Компас</string>
+    <string name="my_location">Моє місцезнаходження</string>
+    <string name="nav_map">Карта</string>
+    <string name="nav_saved">Збережені</string>
+    <string name="nav_profile">Профіль</string>
+    <string name="search_in_progress">Пошук: %1$s</string>
+    <string name="location_permission_denied">Надайте доступ до місцезнаходження, щоб побачити себе на карті</string>
+    <string name="location_unknown">Не вдалося визначити місцезнаходження</string>
+    <string name="voice_not_ready">Голосовий пошук поки недоступний</string>
+
+    <!-- Пошук -->
+    <string name="search_recent">Нещодавні</string>
+    <string name="search_clear_history">Очистити</string>
+    <string name="search_nothing_found">Нічого не знайдено. Спробуйте іншу назву або адресу</string>
+    <string name="search_error">Не вдалося виконати пошук. Перевірте з\'єднання з інтернетом</string>
+    <string name="clear_search">Очистити пошук</string>
+
+    <!-- Картка обраного місця -->
+    <string name="place_route">Маршрут</string>
+    <string name="place_save">Зберегти</string>
+    <string name="place_saved">Збережено</string>
+    <string name="place_saved_toast">Місце додано до «Збережених»</string>
+    <string name="place_removed_toast">Місце видалено зі «Збережених»</string>
+    <string name="place_login_required">Увійдіть в акаунт, щоб зберігати місця</string>
+    <string name="route_need_location">Увімкніть визначення місцезнаходження, щоб побудувати маршрут</string>
+    <string name="undo">Скасувати</string>
+    <string name="delete">Видалити</string>
+
+    <!-- Збережені -->
+    <string name="saved_title">Збережені місця</string>
+    <string name="saved_empty">Збережіть місце на карті, щоб додати його до списку</string>
+    <string name="saved_guest">Увійдіть в акаунт, щоб зберігати місця та маршрути</string>
+
+    <!-- Вхід -->
+    <string name="login_title">Вхід</string>
+    <string name="login_subtitle">Увійдіть, щоб зберігати місця, маршрути та додавати власні точки</string>
+    <string name="email">Електронна адреса</string>
+    <string name="password">Пароль</string>
+    <string name="forgot_password">Забули пароль?</string>
+    <string name="forgot_not_ready">Відновлення пароля поки недоступне</string>
+    <string name="login_button">Увійти</string>
+    <string name="or">або</string>
+    <string name="continue_as_guest">Продовжити без входу</string>
+    <string name="no_account">Немає акаунта?</string>
+    <string name="sign_up_link">Зареєструватися</string>
+
+    <!-- Реєстрація -->
+    <string name="register_title">Реєстрація</string>
+    <string name="register_subtitle">Створіть акаунт, щоб зберігати місця</string>
+    <string name="name">Ім\'я</string>
+    <string name="confirm_password">Підтвердіть пароль</string>
+    <string name="password_helper">Щонайменше 6 символів, літери та цифри</string>
+    <string name="accept_terms">Я погоджуюся з умовами використання</string>
+    <string name="register_button">Створити акаунт</string>
+    <string name="have_account">Вже маєте акаунт?</string>
+    <string name="sign_in_link">Увійти</string>
+    <string name="back">Назад</string>
+
+    <!-- Помилки перевірки даних -->
+    <string name="error_name_empty">Введіть ім\'я</string>
+    <string name="error_email_empty">Введіть електронну адресу</string>
+    <string name="error_email_invalid">Введіть дійсну електронну адресу</string>
+    <string name="error_password_empty">Введіть пароль</string>
+    <string name="error_password_short">Пароль має містити щонайменше 6 символів</string>
+    <string name="error_password_weak">Пароль має містити літери та цифри</string>
+    <string name="error_password_mismatch">Паролі не збігаються</string>
+    <string name="error_terms">Потрібно погодитися з умовами використання</string>
+    <string name="error_user_exists">Акаунт із цією електронною адресою вже існує</string>
+    <string name="error_wrong_credentials">Неправильна електронна адреса або пароль</string>
+    <string name="welcome_user">Вітаємо, %1$s!</string>
+
+    <!-- Профіль -->
+    <string name="profile_title">Профіль</string>
+    <string name="guest">Гість</string>
+    <string name="guest_hint">Увійдіть, щоб зберігати місця та маршрути</string>
+    <string name="logout">Вийти з акаунта</string>
+    <string name="saved_places_count">Збережених місць: %1$d</string>
+</resources>

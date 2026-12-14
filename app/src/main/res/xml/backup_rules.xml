@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Правила резервного копіювання для Android 11 і старіших версій. -->
+<full-backup-content>
+    <!--
+   <include domain="sharedpref" path="."/>
+   <exclude domain="sharedpref" path="device.xml"/>
+-->
+</full-backup-content>

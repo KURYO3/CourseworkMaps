@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Правила резервного копіювання для Android 12 і новіших версій. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- TODO: Налаштувати резервне копіювання за допомогою <include> і <exclude>.
+        <include .../>
+        <exclude .../>
+        -->
+    </cloud-backup>
+    <!--
+    <device-transfer>
+        <include .../>
+        <exclude .../>
+    </device-transfer>
+    -->
+</data-extraction-rules>
