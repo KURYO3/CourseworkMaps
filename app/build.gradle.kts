@@ -67,4 +67,6 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.database.ktx)
+
+    testImplementation("junit:junit:4.13.2")
 }

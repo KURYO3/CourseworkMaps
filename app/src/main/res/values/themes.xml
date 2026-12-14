@@ -73,13 +73,19 @@
 
     <style name="Widget.MapApp.NavItem" parent="">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center</item>
-        <item name="android:drawablePadding">8dp</item>
-        <item name="android:drawableTint">@color/nav_item_color</item>
+        <item name="android:drawablePadding">4dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">2dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/nav_item_color</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:drawableTint">@color/nav_item_color</item>
         <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
     </style>
 </resources>
