@@ -11,11 +11,15 @@ import ua.kpi.mapapp.data.models.Coordinates
 import ua.kpi.mapapp.data.models.Place
 import ua.kpi.mapapp.data.remote.ApiClient
 import ua.kpi.mapapp.data.remote.StadiaGeocodingApi
+import ua.kpi.mapapp.data.remote.backend.BackendApi
+import ua.kpi.mapapp.data.remote.backend.CreateSearchHistoryRequestDto
+import ua.kpi.mapapp.data.remote.backend.TokenManager
 import ua.kpi.mapapp.data.remote.dto.GeocodingFeatureDto
 
 class SearchRepository(
     context: Context,
-    private val api: StadiaGeocodingApi = ApiClient.geocodingApi
+    private val api: StadiaGeocodingApi = ApiClient.geocodingApi,
+    private val backendApi: BackendApi = ApiClient.backendApi
 ) {
     private val historyDao = AppDatabase.getInstance(context).searchHistoryDao()
 
@@ -59,10 +63,29 @@ class SearchRepository(
             ),
             keep = HISTORY_KEPT
         )
+        if (TokenManager.hasToken()) {
+            runCatching {
+                backendApi.addSearchHistory(
+                    CreateSearchHistoryRequestDto(
+                        query = query,
+                        placeName = place.name,
+                        address = place.address,
+                        latitude = place.latitude,
+                        longitude = place.longitude
+                    )
+                )
+            }
+        }
     }
 
-    suspend fun clearHistory(userId: Long) = historyDao.clear(userId)
+    suspend fun clearHistory(userId: Long) {
+        historyDao.clear(userId)
+        if (TokenManager.hasToken()) {
+            runCatching { backendApi.clearSearchHistory() }
+        }
+    }
 
+    // GeoJSON зберігає координати як [довгота, широта].
     private fun GeocodingFeatureDto.toPlace(): Place? {
         val coords = geometry?.coordinates ?: return null
         if (coords.size < 2) return null
