@@ -84,6 +84,86 @@ class PoiViewModel(
         }
     }
 
+    fun createPoi(
+        name: String,
+        type: PoiType,
+        latitude: Double,
+        longitude: Double,
+        address: String,
+        description: String,
+        userId: Long?,
+        onSaved: (POI) -> Unit = {}
+    ) {
+        if (userId == null) {
+            _statusMessage.value = "Увійдіть в акаунт, щоб додавати точки інтересу"
+            return
+        }
+        viewModelScope.launch {
+            poiRepository.createPoi(name, type, latitude, longitude, address, description).fold(
+                onSuccess = { created ->
+                    _uiState.update { state ->
+                        state.copy(pois = listOf(created) + state.pois.filterNot { it.id == created.id })
+                    }
+                    _statusMessage.value = "Точку інтересу додано"
+                    onSaved(created)
+                },
+                onFailure = { err ->
+                    _statusMessage.value = err.message ?: "Не вдалося додати точку інтересу"
+                }
+            )
+        }
+    }
+
+    fun updatePoi(
+        poiId: String,
+        name: String,
+        type: PoiType,
+        address: String,
+        description: String,
+        userId: Long?,
+        onSaved: (POI) -> Unit = {}
+    ) {
+        if (userId == null) {
+            _statusMessage.value = "Увійдіть в акаунт, щоб редагувати точки інтересу"
+            return
+        }
+        viewModelScope.launch {
+            poiRepository.updatePoi(poiId, name, type, address, description).fold(
+                onSuccess = { updated ->
+                    _uiState.update { state ->
+                        state.copy(pois = listOf(updated) + state.pois.filterNot { it.id == updated.id })
+                    }
+                    _statusMessage.value = "Точку інтересу оновлено"
+                    onSaved(updated)
+                },
+                onFailure = { err ->
+                    _statusMessage.value = err.message ?: "Не вдалося оновити точку інтересу"
+                }
+            )
+        }
+    }
+
+    fun deletePoi(poi: POI, userId: Long?, onDeleted: (String) -> Unit = {}) {
+        if (userId == null || poi.authorId != userId.toString()) {
+            _statusMessage.value = "Видаляти можна лише власні точки інтересу"
+            return
+        }
+        viewModelScope.launch {
+            poiRepository.deletePoi(poi.id).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(pois = state.pois.filterNot { it.id == poi.id })
+                    }
+                    _statusMessage.value = "Точку інтересу видалено"
+                    onDeleted(poi.id)
+                },
+                onFailure = { err ->
+                    _statusMessage.value = err.message ?: "Не вдалося видалити точку інтересу"
+                }
+            )
+        }
+    }
+
     fun selectCategory(category: PoiType?) {
         _uiState.update { state -> state.copy(selectedCategory = category) }
     }

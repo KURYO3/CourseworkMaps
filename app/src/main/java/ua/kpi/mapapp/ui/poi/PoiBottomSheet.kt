@@ -4,12 +4,14 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.core.os.bundleOf
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
 import ua.kpi.mapapp.R
 import ua.kpi.mapapp.data.auth.AuthRepository
@@ -23,12 +25,15 @@ import java.util.Locale
 
 interface PoiSheetHost {
     fun onBuildRouteToPoi(poi: POI)
+    fun onEditPoi(poi: POI) {}
+    fun onDeletePoi(poi: POI) {}
 }
 
 class PoiBottomSheet : BottomSheetDialogFragment() {
 
     private var _binding: BottomSheetPlaceBinding? = null
     private val binding get() = _binding!!
+    private var authorRowContainer: LinearLayout? = null
 
     private val poiViewModel: PoiViewModel by viewModels(
         ownerProducer = { requireParentFragment() },
@@ -47,7 +52,21 @@ class PoiBottomSheet : BottomSheetDialogFragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = BottomSheetPlaceBinding.inflate(inflater, container, false)
-        return binding.root
+        val wrapper = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        wrapper.addView(binding.root)
+        authorRowContainer = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(40, 0, 40, 32)
+            visibility = View.GONE
+        }
+        wrapper.addView(authorRowContainer)
+        return wrapper
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -85,6 +104,47 @@ class PoiBottomSheet : BottomSheetDialogFragment() {
             (parentFragment as? PoiSheetHost)?.onBuildRouteToPoi(poi)
             dismiss()
         }
+
+        if (poi.authorId.isNotBlank() && userId != null && poi.authorId == userId.toString()) {
+            setupAuthorActions(poi)
+        }
+    }
+
+    private fun setupAuthorActions(poi: POI) {
+        val row = authorRowContainer ?: return
+        row.removeAllViews()
+        row.visibility = View.VISIBLE
+
+        val editBtn = MaterialButton(
+            requireContext(),
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = "Редагувати"
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 16
+            }
+            setOnClickListener {
+                (parentFragment as? PoiSheetHost)?.onEditPoi(poi)
+                dismiss()
+            }
+        }
+
+        val deleteBtn = MaterialButton(
+            requireContext(),
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = "Видалити"
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                (parentFragment as? PoiSheetHost)?.onDeletePoi(poi)
+                dismiss()
+            }
+        }
+
+        row.addView(editBtn)
+        row.addView(deleteBtn)
     }
 
     private fun readPoiFromArgs(): POI? {
@@ -98,12 +158,14 @@ class PoiBottomSheet : BottomSheetDialogFragment() {
             latitude = args.getDouble(ARG_LAT),
             longitude = args.getDouble(ARG_LON),
             address = args.getString(ARG_ADDRESS).orEmpty(),
-            description = args.getString(ARG_DESCRIPTION).orEmpty()
+            description = args.getString(ARG_DESCRIPTION).orEmpty(),
+            authorId = args.getString(ARG_AUTHOR_ID).orEmpty()
         )
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        authorRowContainer = null
         _binding = null
     }
 
@@ -116,6 +178,7 @@ class PoiBottomSheet : BottomSheetDialogFragment() {
         private const val ARG_LON = "lon"
         private const val ARG_ADDRESS = "address"
         private const val ARG_DESCRIPTION = "description"
+        private const val ARG_AUTHOR_ID = "author_id"
 
         fun newInstance(poi: POI): PoiBottomSheet = PoiBottomSheet().apply {
             arguments = bundleOf(
@@ -125,7 +188,8 @@ class PoiBottomSheet : BottomSheetDialogFragment() {
                 ARG_LAT to poi.latitude,
                 ARG_LON to poi.longitude,
                 ARG_ADDRESS to poi.address,
-                ARG_DESCRIPTION to poi.description
+                ARG_DESCRIPTION to poi.description,
+                ARG_AUTHOR_ID to poi.authorId
             )
         }
     }
