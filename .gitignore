@@ -13,3 +13,16 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+.gradle/
+.kotlin/
+.idea/
+build/
+*.hprof
+google-services.json
+server/.env
+.env
+*.zip
+*.tar.gz
+MAPAPP_CODE_CHANGES.txt
+MAPAPP_CODE_STYLE_REVIEW.md

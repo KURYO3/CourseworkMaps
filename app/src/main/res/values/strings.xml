@@ -19,6 +19,7 @@
     <string name="compass">Компас</string>
     <string name="my_location">Моє місцезнаходження</string>
     <string name="nav_map">Карта</string>
+    <string name="nav_routes">Маршрути</string>
     <string name="nav_saved">Збережені</string>
     <string name="nav_profile">Профіль</string>
     <string name="search_in_progress">Пошук: %1$s</string>

@@ -1,0 +1,39 @@
+@baseUrl = http://localhost:8080/api/v1
+
+### Перевірка стану сервера та PostgreSQL
+GET {{baseUrl}}/health
+
+### Реєстрація користувача
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Олександр",
+  "email": "demo@kpi.ua",
+  "password": "Password123"
+}
+
+### Вхід у систему (скопіюй token у змінну нижче)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@kpi.ua",
+  "password": "Password123"
+}
+
+### Маршрут громадським транспортом Києва (КПІ -> Контрактова площа)
+POST {{baseUrl}}/transit/routes
+Content-Type: application/json
+
+{
+  "startLat": 50.4490,
+  "startLon": 30.4570,
+  "endLat": 50.4653,
+  "endLon": 30.5166,
+  "startName": "КПІ",
+  "endName": "Контрактова площа"
+}
+
+### Список точок інтересу в області КПІ
+GET {{baseUrl}}/pois?minLat=50.43&maxLat=50.47&minLon=30.44&maxLon=30.48

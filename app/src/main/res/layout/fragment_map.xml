@@ -382,24 +382,31 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <TextView
                         android:id="@+id/navMap"
                         style="@style/Widget.MapApp.NavItem"
-                        android:drawableStart="@drawable/ic_map"
+                        android:drawableTop="@drawable/ic_map"
                         android:text="@string/nav_map" />
+
+                    <TextView
+                        android:id="@+id/navRoutes"
+                        style="@style/Widget.MapApp.NavItem"
+                        android:drawableTop="@drawable/ic_routes"
+                        android:text="@string/nav_routes" />
 
                     <TextView
                         android:id="@+id/navSaved"
                         style="@style/Widget.MapApp.NavItem"
-                        android:drawableStart="@drawable/ic_bookmark"
+                        android:drawableTop="@drawable/ic_bookmark"
                         android:text="@string/nav_saved" />
 
                     <TextView
                         android:id="@+id/navProfile"
                         style="@style/Widget.MapApp.NavItem"
-                        android:drawableStart="@drawable/ic_person"
+                        android:drawableTop="@drawable/ic_person"
                         android:text="@string/nav_profile" />
                 </LinearLayout>
             </LinearLayout>

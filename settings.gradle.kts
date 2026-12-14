@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "MapApp"
 include(":app")
+includeBuild("server")
  
