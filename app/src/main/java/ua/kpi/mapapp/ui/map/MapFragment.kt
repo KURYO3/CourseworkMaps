@@ -70,6 +70,9 @@ import ua.kpi.mapapp.ui.poi.PoiBottomSheet
 import ua.kpi.mapapp.ui.poi.PoiSheetHost
 import ua.kpi.mapapp.ui.poi.PoiViewModel
 import ua.kpi.mapapp.ui.poi.PoiViewModelFactory
+import ua.kpi.mapapp.ui.poi.PoiEditorDialog
+import ua.kpi.mapapp.ui.poi.PoiEditorHost
+import ua.kpi.mapapp.ui.routing.SavedRoutesBottomSheet
 import ua.kpi.mapapp.ui.routing.NavigationState
 import ua.kpi.mapapp.ui.routing.RoutingMapBridge
 import ua.kpi.mapapp.ui.routing.RoutingViewModel
@@ -80,7 +83,7 @@ import ua.kpi.mapapp.ui.search.SearchViewModel
 import java.util.Locale
 import kotlin.math.hypot
 
-class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost {
+class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost, PoiEditorHost {
 
     private var _binding: FragmentMapBinding? = null
     private val binding get() = _binding!!
@@ -133,6 +136,7 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
     private val searchAdapter = PlaceAdapter(onClick = { place -> onSearchResultClicked(place) })
 
     private var selectedMarker: Marker? = null
+    private var markerIconFactory: MarkerIconFactory? = null
     private val poiMarkers = mutableListOf<Marker>()
     private val alertMarkers = mutableListOf<Marker>()
     private var poiByMarkerId: Map<Long, POI> = emptyMap()
@@ -181,6 +185,7 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
         super.onViewCreated(view, savedInstanceState)
         binding.mapView.onCreate(savedInstanceState)
         isStyleRequested = false
+        markerIconFactory = MarkerIconFactory(requireContext())
 
         routingViewModel.setCurrentUser(AuthRepository.getInstance(requireContext()).currentUserId)
 
@@ -313,39 +318,96 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
 
         map.addOnMapLongClickListener { point ->
             if (!isAdded) return@addOnMapLongClickListener true
+            val coordsLabel = String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude)
             val options = arrayOf(
+                "Прокласти маршрут сюди",
                 "Додати дорожнє попередження",
-                "Побудувати маршрут сюди"
+                "Додати точку інтересу"
             )
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle(String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude))
+                .setTitle(coordsLabel)
                 .setItems(options) { _, which ->
                     if (!isAdded) return@setItems
-                    if (which == 0) {
-                        val userId = AuthRepository.getInstance(requireContext()).currentUserId
-                        if (userId == null) {
-                            showMessage("Увійдіть в акаунт, щоб додавати дорожні попередження")
-                            return@setItems
+                    when (which) {
+                        0 -> {
+                            val targetPlace = Place(
+                                id = "custom:${point.latitude},${point.longitude}",
+                                name = coordsLabel,
+                                address = "",
+                                latitude = point.latitude,
+                                longitude = point.longitude
+                            )
+                            addSelectedMarker(targetPlace)
+                            startRouteTo(
+                                destination = Coordinates(point.latitude, point.longitude),
+                                destinationName = targetPlace.name
+                            )
                         }
-                        AlertCreatorDialog.newInstance(point.latitude, point.longitude)
-                            .show(childFragmentManager, AlertCreatorDialog.TAG)
-                    } else {
-                        val targetPlace = Place(
-                            id = "custom:${point.latitude},${point.longitude}",
-                            name = String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude),
-                            address = "",
-                            latitude = point.latitude,
-                            longitude = point.longitude
-                        )
-                        addSelectedMarker(targetPlace)
-                        startRouteTo(
-                            destination = Coordinates(point.latitude, point.longitude),
-                            destinationName = targetPlace.name
-                        )
+                        1 -> {
+                            val userId = AuthRepository.getInstance(requireContext()).currentUserId
+                            if (userId == null) {
+                                showMessage("Увійдіть в акаунт, щоб додавати дорожні попередження")
+                            } else {
+                                AlertCreatorDialog.newInstance(point.latitude, point.longitude)
+                                    .show(childFragmentManager, AlertCreatorDialog.TAG)
+                            }
+                        }
+                        2 -> openPoiCreator(point.latitude, point.longitude)
+                        3 -> SavedRoutesBottomSheet.newInstance()
+                            .show(childFragmentManager, SavedRoutesBottomSheet.TAG)
                     }
                 }
                 .show()
             true
+        }
+    }
+
+    private fun openPoiCreator(lat: Double, lon: Double) {
+        val userId = AuthRepository.getInstance(requireContext()).currentUserId
+        if (userId == null) {
+            showMessage("Увійдіть в акаунт, щоб додавати точки інтересу")
+            return
+        }
+        PoiEditorDialog.newInstanceForCreate(lat, lon)
+            .show(childFragmentManager, PoiEditorDialog.TAG)
+    }
+
+    override fun onEditPoi(poi: POI) {
+        PoiEditorDialog.newInstanceForEdit(poi)
+            .show(childFragmentManager, PoiEditorDialog.TAG)
+    }
+
+    override fun onDeletePoi(poi: POI) {
+        val userId = AuthRepository.getInstance(requireContext()).currentUserId
+        poiViewModel.deletePoi(poi, userId) { deletedId ->
+            accumulatedPoisById.remove(deletedId)
+            lastRenderedPoiIds = null
+            refreshDisplayedPoiMarkers()
+        }
+    }
+
+    override fun onPoiFormSubmitted(
+        existingId: String?,
+        name: String,
+        type: PoiType,
+        latitude: Double,
+        longitude: Double,
+        address: String,
+        description: String
+    ) {
+        val userId = AuthRepository.getInstance(requireContext()).currentUserId
+        if (existingId.isNullOrBlank()) {
+            poiViewModel.createPoi(name, type, latitude, longitude, address, description, userId) { created ->
+                accumulatedPoisById[created.id] = created
+                lastRenderedPoiIds = null
+                refreshDisplayedPoiMarkers()
+            }
+        } else {
+            poiViewModel.updatePoi(existingId, name, type, address, description, userId) { updated ->
+                accumulatedPoisById[updated.id] = updated
+                lastRenderedPoiIds = null
+                refreshDisplayedPoiMarkers()
+            }
         }
     }
 
@@ -382,6 +444,11 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
 
         selectNavItem(binding.navMap)
         binding.navMap.setOnClickListener { selectNavItem(binding.navMap) }
+        binding.navRoutes.setOnClickListener {
+            closeSearch()
+            SavedRoutesBottomSheet.newInstance()
+                .show(childFragmentManager, SavedRoutesBottomSheet.TAG)
+        }
         binding.navSaved.setOnClickListener {
             closeSearch()
             (activity as? MainActivity)?.openSavedPlaces()
@@ -476,14 +543,12 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
         val map = maplibreMap ?: return
         if (map.style?.isFullyLoaded != true) return
         selectedMarker?.let { runCatching { map.removeMarker(it) } }
-        selectedMarker = runCatching {
-            map.addMarker(
-                MarkerOptions()
-                    .position(LatLng(place.latitude, place.longitude))
-                    .title(place.name)
-                    .snippet(place.address)
-            )
-        }.getOrNull()
+        val options = MarkerOptions()
+            .position(LatLng(place.latitude, place.longitude))
+            .title(place.name)
+            .snippet(place.address)
+        markerIconFactory?.forSelectedPlace()?.let { options.icon(it) }
+        selectedMarker = runCatching { map.addMarker(options) }.getOrNull()
     }
 
     private fun showPlaceSheet(place: Place) {
@@ -569,6 +634,7 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
         currentLayer = layer
         lastRenderedPoiIds = null
         lastRenderedAlertsSnapshot = null
+        markerIconFactory?.clear()
         map.setStyle(Style.Builder().fromUri(ApiConfig.styleUrl(layer.styleId))) { _ ->
             if (!isAdded || _binding == null || maplibreMap == null) return@setStyle
             if (hasLocationPermission()) enableLocationComponent()
@@ -694,6 +760,7 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
                 }
                 launch {
                     alertViewModel.uiState.collect { state ->
+                        routingViewModel.updateRoadAlerts(state.alerts)
                         showAlertMarkers(state.alerts)
                         state.errorMessage?.let { msg ->
                             showMessage(msg)
@@ -793,14 +860,12 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
 
         val mapped = mutableMapOf<Long, POI>()
         for (poi in pois) {
-            runCatching {
-                map.addMarker(
-                    MarkerOptions()
-                        .position(LatLng(poi.latitude, poi.longitude))
-                        .title(poi.name)
-                        .snippet(poi.description)
-                )
-            }.getOrNull()?.let { marker ->
+            val options = MarkerOptions()
+                .position(LatLng(poi.latitude, poi.longitude))
+                .title(poi.name)
+                .snippet(poi.description)
+            markerIconFactory?.forPoi(poi.type)?.let { options.icon(it) }
+            runCatching { map.addMarker(options) }.getOrNull()?.let { marker ->
                 poiMarkers.add(marker)
                 mapped[marker.id] = poi
             }
@@ -822,14 +887,12 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
 
         val mapped = mutableMapOf<Long, Alert>()
         for (alert in alerts) {
-            runCatching {
-                map.addMarker(
-                    MarkerOptions()
-                        .position(LatLng(alert.latitude, alert.longitude))
-                        .title("⚠ ${alert.type.displayName}")
-                        .snippet(alert.description)
-                )
-            }.getOrNull()?.let { marker ->
+            val options = MarkerOptions()
+                .position(LatLng(alert.latitude, alert.longitude))
+                .title("⚠ ${alert.type.displayName}")
+                .snippet(alert.description)
+            markerIconFactory?.forAlert(alert.type)?.let { options.icon(it) }
+            runCatching { map.addMarker(options) }.getOrNull()?.let { marker ->
                 alertMarkers.add(marker)
                 mapped[marker.id] = alert
             }
@@ -877,6 +940,8 @@ class MapFragment : Fragment(), RoutingMapBridge, PoiSheetHost, AlertCreatorHost
         lastRenderedAlertsSnapshot = null
         _binding?.rvSearchResults?.adapter = null
         _binding?.mapView?.onDestroy()
+        markerIconFactory?.clear()
+        markerIconFactory = null
         maplibreMap = null
         _binding = null
     }
