@@ -1,6 +1,7 @@
 package ua.kpi.mapapp.ui.routing
 
 import android.content.Context
+import android.graphics.Color
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -15,8 +16,9 @@ class NavigationPanel @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : MaterialCardView(context, attrs, defStyleAttr) {
 
-    private val instructionText: TextView
     private val distanceToTurnText: TextView
+    private val instructionText: TextView
+    private val statusText: TextView
     private val summaryText: TextView
     private val stopButton: MaterialButton
 
@@ -39,7 +41,14 @@ class NavigationPanel @JvmOverloads constructor(
 
         instructionText = TextView(context).apply {
             textSize = 16f
-            setPadding(0, 8, 0, 12)
+            setPadding(0, 8, 0, 8)
+        }
+
+        statusText = TextView(context).apply {
+            textSize = 13f
+            setTextColor(Color.parseColor("#B45309"))
+            setPadding(0, 0, 0, 10)
+            visibility = View.GONE
         }
 
         val bottomRow = LinearLayout(context).apply {
@@ -62,6 +71,7 @@ class NavigationPanel @JvmOverloads constructor(
 
         container.addView(distanceToTurnText)
         container.addView(instructionText)
+        container.addView(statusText)
         container.addView(bottomRow)
         addView(container)
     }
@@ -77,6 +87,7 @@ class NavigationPanel @JvmOverloads constructor(
         if (state.hasArrived) {
             distanceToTurnText.text = "Прибуття"
             instructionText.text = state.statusMessage ?: "Ви прибули"
+            statusText.visibility = View.GONE
             summaryText.text = ""
             return
         }
@@ -88,6 +99,13 @@ class NavigationPanel @JvmOverloads constructor(
         }
 
         instructionText.text = state.currentManeuver?.instruction ?: "Рухайтеся за маршрутом"
+
+        if (!state.statusMessage.isNullOrBlank()) {
+            statusText.text = state.statusMessage
+            statusText.visibility = View.VISIBLE
+        } else {
+            statusText.visibility = View.GONE
+        }
 
         val mins = (state.remainingDurationSeconds / 60).coerceAtLeast(1)
         summaryText.text = "$mins хв • ${formatDistance(state.remainingDistanceMetres)}"

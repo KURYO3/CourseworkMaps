@@ -4,6 +4,8 @@ import ua.kpi.mapapp.data.models.Coordinates
 import ua.kpi.mapapp.data.models.Maneuver
 import ua.kpi.mapapp.data.models.Route
 import ua.kpi.mapapp.data.models.TransportMode
+import ua.kpi.mapapp.data.remote.backend.BackendApi
+import ua.kpi.mapapp.data.remote.backend.TransitRouteRequestDto
 import ua.kpi.mapapp.data.remote.dto.TripDto
 import ua.kpi.mapapp.data.remote.dto.ValhallaLocation
 import ua.kpi.mapapp.data.remote.dto.ValhallaRouteRequest
@@ -114,7 +116,11 @@ class StadiaRoutingProvider(
     }
 }
 
-class PublicTransitRoutingProvider : RoutingProvider {
+// Маршрути громадського транспорту будує сервер Ktor із PostGIS.
+class PublicTransitRoutingProvider(
+    private val backendApi: BackendApi = ApiClient.backendApi
+) : RoutingProvider {
+
     override fun supports(mode: TransportMode): Boolean = mode == TransportMode.PUBLIC_TRANSPORT
 
     override suspend fun getRoutes(
@@ -126,8 +132,43 @@ class PublicTransitRoutingProvider : RoutingProvider {
         userId: Long?,
         maxAlternates: Int
     ): List<Route> {
-        throw UnsupportedOperationException(
-            "Маршрути громадського транспорту поки недоступні"
+        val response = backendApi.getTransitRoutes(
+            TransitRouteRequestDto(
+                startLat = start.latitude,
+                startLon = start.longitude,
+                endLat = end.latitude,
+                endLon = end.longitude,
+                startName = startName,
+                endName = endName,
+                maxAlternates = maxAlternates
+            )
         )
+
+        return response.routes.map { dto ->
+            Route(
+                id = dto.id,
+                userId = userId,
+                startName = dto.startName,
+                endName = dto.endName,
+                startCoordinates = Coordinates(dto.startCoordinates.latitude, dto.startCoordinates.longitude),
+                endCoordinates = Coordinates(dto.endCoordinates.latitude, dto.endCoordinates.longitude),
+                transportMode = TransportMode.PUBLIC_TRANSPORT,
+                distanceMetres = dto.distanceMetres,
+                durationSeconds = dto.durationSeconds,
+                polyline = dto.polyline.map { Coordinates(it.latitude, it.longitude) },
+                maneuvers = dto.maneuvers.map {
+                    Maneuver(
+                        type = it.type,
+                        instruction = it.instruction,
+                        distanceMetres = it.distanceMetres,
+                        durationSeconds = it.durationSeconds,
+                        beginShapeIndex = it.beginShapeIndex,
+                        endShapeIndex = it.endShapeIndex
+                    )
+                },
+                isFavorite = false,
+                timestamp = dto.timestamp
+            )
+        }
     }
 }
